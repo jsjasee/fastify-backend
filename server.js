@@ -2,6 +2,7 @@ import Fastify from "fastify";
 import fastifyEnv from "@fastify/env";
 import fastifyCors from "@fastify/cors";
 import fastifySensible from "@fastify/sensible";
+import { mongoPlugin } from "./plugins/mongodb.js"; // is this correct?
 
 const fastify = Fastify({
   logger: true,
@@ -33,26 +34,62 @@ const options = {
 };
 
 // REGISTER plugins
+const envSetUpResult = await fastify.register(fastifyEnv, options); // register and set up the env FIRST, since mongoPlugin depends on the .env
 await fastify.register(fastifyCors);
 await fastify.register(fastifySensible);
-const envSetUpResult = await fastify.register(fastifyEnv, options);
+
+// REGISTER custom plugins
+await fastify.register(mongoPlugin); // fastify auto pass the fastify object into the plugin
 
 // Declare a route ('reply' is equivalent of 'response')
 fastify.get("/", function (request, reply) {
   reply.send({ hello: "world" });
 });
 
+// Test database connection
+fastify.get("/test-db", async (request, reply) => {
+  try {
+    const mongoose = fastify.mongoose;
+    const connectionState = mongoose.connection.readyState;
+    console.log("📈 mongoose:", mongoose);
+
+    let status = "";
+    switch (connectionState) {
+      case 0:
+        status = "disconnected";
+        break;
+      case 1:
+        status = "connected";
+        break;
+      case 2:
+        status = "connecting...";
+        break;
+      case 3:
+        status = "disconnecting...";
+        break;
+
+      default:
+        status = "unknown";
+    }
+    reply.send({ database: status });
+  } catch (error) {
+    fastify.log.error(error);
+    reply.send(500).send({ error: "failed to connect to mongDB" });
+    process.exit(1);
+  }
+});
+
 // Run the server
 const start = async () => {
   try {
-    envSetUpResult.ready((err) => {
-      if (err) console.error(err);
+    // envSetUpResult.ready((err) => {
+    //   if (err) console.error(err);
 
-      console.log(fastify.config); // or fastify[options.confKey]
-      console.log(fastify.getEnvs()); // @fastify/env takes environment variables from process.env, applies schema validation/defaults, and then attaches the validated result to fastify.config.
-      // here fastify.getEnvs() is attaching those env values to fastify.config
-      // output: { PORT: 3000 }
-    });
+    //   console.log(fastify.config); // or fastify[options.confKey]
+    //   console.log(fastify.getEnvs()); // @fastify/env takes environment variables from process.env, applies schema validation/defaults, and then attaches the validated result to fastify.config.
+    //   // here fastify.getEnvs() is attaching those env values to fastify.config
+    //   // output: { PORT: 3000 }
+    // });
 
     await fastify.listen({ port: fastify.config.PORT });
     fastify.log.info(
