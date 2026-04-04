@@ -6,6 +6,13 @@ import { mongoPlugin } from "./plugins/mongodb.js";
 import jwt from "./plugins/jwt.js";
 import fastifyJwt from "@fastify/jwt";
 import authRoutes from "./routes/auth.js";
+import thumbnailRoutes from "./routes/thumbnail.js";
+import fastifyMultipart from "@fastify/multipart";
+import fastifyStatic from "@fastify/static";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const fastify = Fastify({
   logger: true,
@@ -46,6 +53,14 @@ const options = {
 await fastify.register(fastifyEnv, options); // register and set up the env FIRST, since mongoPlugin depends on the .env
 await fastify.register(fastifyCors);
 await fastify.register(fastifySensible);
+await fastify.register(fastifyMultipart);
+await fastify.register(fastifyStatic, {
+  root: path.join(__dirname, "uploads"), // this is our file folder name that we are exposing in our app, usually its 'public' but here we set it as 'uploads'
+  prefix: "/uploads/", // optional: default '/'
+  constraints: { host: "example.com" }, // optional: default {}
+});
+
+// note that we configured the jwt plugin in our jwt.js, not in server.js
 
 // REGISTER custom plugins
 await fastify.register(mongoPlugin); // fastify auto pass the fastify object into the plugin
@@ -53,6 +68,7 @@ await fastify.register(jwt);
 
 // register routes
 fastify.register(authRoutes, { prefix: "/api/auth" }); // all the routes in authRoutes will have a "/api/auth" in front
+fastify.register(thumbnailRoutes, { prefix: "/api/auth" });
 
 // Declare a route ('reply' is equivalent of 'response')
 fastify.get("/", function (request, reply) {
