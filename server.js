@@ -68,7 +68,7 @@ await fastify.register(jwt);
 
 // register routes
 fastify.register(authRoutes, { prefix: "/api/auth" }); // all the routes in authRoutes will have a "/api/auth" in front
-fastify.register(thumbnailRoutes, { prefix: "/api/auth" });
+fastify.register(thumbnailRoutes, { prefix: "/api/thumbnail" });
 
 // Declare a route ('reply' is equivalent of 'response')
 fastify.get("/", function (request, reply) {
