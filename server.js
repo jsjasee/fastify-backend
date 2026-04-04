@@ -30,6 +30,9 @@ const schema = {
     JWT_SECRET: {
       type: "string",
     },
+    DB_NAME: {
+      type: "string",
+    },
   },
 };
 
