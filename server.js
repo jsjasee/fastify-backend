@@ -2,7 +2,10 @@ import Fastify from "fastify";
 import fastifyEnv from "@fastify/env";
 import fastifyCors from "@fastify/cors";
 import fastifySensible from "@fastify/sensible";
-import { mongoPlugin } from "./plugins/mongodb.js"; // is this correct?
+import { mongoPlugin } from "./plugins/mongodb.js";
+import jwt from "./plugins/jwt.js";
+import fastifyJwt from "@fastify/jwt";
+import authRoutes from "./routes/auth.js";
 
 const fastify = Fastify({
   logger: true,
@@ -24,6 +27,9 @@ const schema = {
     JWT_TOKEN: {
       type: "string",
     },
+    JWT_SECRET: {
+      type: "string",
+    },
   },
 };
 
@@ -34,12 +40,16 @@ const options = {
 };
 
 // REGISTER plugins
-const envSetUpResult = await fastify.register(fastifyEnv, options); // register and set up the env FIRST, since mongoPlugin depends on the .env
+await fastify.register(fastifyEnv, options); // register and set up the env FIRST, since mongoPlugin depends on the .env
 await fastify.register(fastifyCors);
 await fastify.register(fastifySensible);
 
 // REGISTER custom plugins
 await fastify.register(mongoPlugin); // fastify auto pass the fastify object into the plugin
+await fastify.register(jwt);
+
+// register routes
+fastify.register(authRoutes, { prefix: "/api/auth" }); // all the routes in authRoutes will have a "/api/auth" in front
 
 // Declare a route ('reply' is equivalent of 'response')
 fastify.get("/", function (request, reply) {
@@ -51,7 +61,7 @@ fastify.get("/test-db", async (request, reply) => {
   try {
     const mongoose = fastify.mongoose;
     const connectionState = mongoose.connection.readyState;
-    console.log("📈 mongoose:", mongoose);
+    // console.log("📈 mongoose:", mongoose);
 
     let status = "";
     switch (connectionState) {
@@ -82,15 +92,6 @@ fastify.get("/test-db", async (request, reply) => {
 // Run the server
 const start = async () => {
   try {
-    // envSetUpResult.ready((err) => {
-    //   if (err) console.error(err);
-
-    //   console.log(fastify.config); // or fastify[options.confKey]
-    //   console.log(fastify.getEnvs()); // @fastify/env takes environment variables from process.env, applies schema validation/defaults, and then attaches the validated result to fastify.config.
-    //   // here fastify.getEnvs() is attaching those env values to fastify.config
-    //   // output: { PORT: 3000 }
-    // });
-
     await fastify.listen({ port: fastify.config.PORT });
     fastify.log.info(
       `Server is running at http://localhost:${fastify.config.PORT}`, // you must use dotenv to make fastify read your .env file, otherwise it is undefined OR use fastify env plugin
